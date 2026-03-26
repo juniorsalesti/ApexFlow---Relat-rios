@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "Digital marketing agency client",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "description": "Company name" },
+        "logoUrl": { "type": "string", "description": "Client logo URL" },
+        "contactName": { "type": "string", "description": "Person in charge" },
+        "segment": { "type": "string", "description": "Business segment" },
+        "notes": { "type": "string", "description": "General observations" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "User UID who created the client" }
+      },
+      "required": ["name", "createdBy"]
+    },
+    "Report": {
+      "title": "Campaign Report",
+      "description": "Marketing campaign performance report",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string", "description": "Reference to Client ID" },
+        "campaignName": { "type": "string" },
+        "campaignType": { "type": "string", "enum": ["Tráfego", "Mensagens", "Leads", "Conversão"] },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "spend": { "type": "number" },
+        "impressions": { "type": "number" },
+        "reach": { "type": "number" },
+        "cpc": { "type": "number" },
+        "result": { "type": "number" },
+        "costPerResult": { "type": "number" },
+        "costPerMessage": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["clientId", "campaignName", "campaignType", "createdBy"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Collection of agency clients"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "Collection of campaign reports"
+    }
+  }
+}

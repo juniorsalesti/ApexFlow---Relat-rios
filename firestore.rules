@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: clients
+    // Fields:
+    //   - name: string (required)
+    //   - logoUrl: string (optional)
+    //   - contactName: string (optional)
+    //   - segment: string (optional)
+    //   - notes: string (optional)
+    //   - createdAt: timestamp (required)
+    //   - createdBy: string (required, must match auth.uid)
+    //
+    // Collection: reports
+    // Fields:
+    //   - clientId: string (required)
+    //   - campaignName: string (required)
+    //   - campaignType: string (required, Tráfego/Mensagens/Leads/Conversão)
+    //   - startDate: string (required, ISO 8601)
+    //   - endDate: string (required, ISO 8601)
+    //   - spend: number (required)
+    //   - impressions: number (required)
+    //   - reach: number (required)
+    //   - cpc: number (required)
+    //   - result: number (required)
+    //   - costPerResult: number (required)
+    //   - costPerMessage: number (required)
+    //   - createdAt: timestamp (required)
+    //   - createdBy: string (required, must match auth.uid)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "juniorsalesti@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.createdBy;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidClient(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('logoUrl' in data) || isValidUrl(data.logoUrl)) &&
+             data.createdAt is timestamp &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidReport(data) {
+      return data.clientId is string &&
+             data.campaignName is string && data.campaignName.size() > 0 &&
+             data.campaignType in ['Tráfego', 'Mensagens', 'Leads', 'Conversão'] &&
+             data.startDate is string &&
+             data.endDate is string &&
+             data.spend is number &&
+             data.impressions is number &&
+             data.reach is number &&
+             data.cpc is number &&
+             data.result is number &&
+             data.costPerResult is number &&
+             data.costPerMessage is number &&
+             data.createdAt is timestamp &&
+             data.createdBy == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /clients/{clientId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidClient(request.resource.data);
+      allow update: if isAuthenticated() && (isDocOwner() || isAdmin()) && isValidClient(request.resource.data);
+      allow delete: if isAuthenticated() && (isDocOwner() || isAdmin());
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidReport(request.resource.data);
+      allow update: if isAuthenticated() && (isDocOwner() || isAdmin()) && isValidReport(request.resource.data);
+      allow delete: if isAuthenticated() && (isDocOwner() || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
